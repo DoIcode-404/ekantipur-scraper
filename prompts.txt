@@ -1,0 +1,70 @@
+# Cursor Prompt Log
+
+Use this file to track prompts chronologically as you implement the scraper.
+
+1) Playwright skeleton prompt
+- Create scraper.py with modular Playwright functions: browser setup, homepage load, entertainment navigation, top 5 extraction, cartoon extraction, JSON writing.
+
+2) Entertainment article extraction prompt
+- Use selectors from manual notes (div.category-inner-wrapper, div.category-description a, div.category-image img, div.author-name) and return top 5 items with title/image_url/category/author.
+
+3) Missing author handling prompt (null fallback)
+- Implement null-safe extraction so missing author becomes None/null and one malformed card does not crash the full scrape.
+
+4) JSON output writing prompt (ensure_ascii=False)
+- Write output.json with UTF-8 and ensure_ascii=False using required structure: entertainment_news (5 objects) and cartoon_of_the_day (single object).
+
+5) Dynamic/lazy content handling prompt
+- Add explicit waits, gentle scroll before extraction, and image attribute fallback order src -> data-src -> data-lazy-src.
+
+6) Cartoon extraction prompt
+- Try homepage cartoon markers (व्यंग्यचित्र / कार्टुन / सम्पादकीय कार्टुन), then fallback to https://ekantipur.com/cartoon and extract title/image/author from .cartoon-wrapper.
+
+# Manual Selector Notes
+
+- Entertainment nav selector:
+	- Preferred: a[href='https://ekantipur.com/entertainment']
+	- Text anchor fallback: a:has-text('मनोरञ्जन')
+
+- Article card selector:
+	- Preferred: div.category (validated on entertainment page)
+	- Nested wrapper seen frequently: div.category-inner-wrapper
+
+- Title selector:
+	- Preferred in each card: div.category-description a
+	- Fallback: h1 a, h2 a, h3 a, a
+
+- Image selector:
+	- Preferred: div.category-image img
+	- Attribute fallback order: src -> data-src -> data-lazy-src
+	- Note: some cards use class lazy and store URL in data-src
+
+- Category selector:
+	- Page-level stable category label seen as मनोरञ्जन (from nav/category heading)
+	- Optional card-level fallback: div.category-description a (same as title text if no dedicated category element exists)
+
+- Author selector:
+	- Preferred: div.author-name
+	- Fallback: .author, [class*=author], .byline, [class*=byline]
+
+- Cartoon section selector:
+	- Current site label discovered: कार्टुन / सम्पादकीय कार्टुन
+	- Robust route fallback: https://ekantipur.com/cartoon
+	- Page container class observed: .cartoon-main-wrapper
+	- Card container class observed: .cartoon-wrapper
+
+- Cartoon title selector:
+	- Preferred: .cartoon-wrapper .cartoon-description a
+
+- Cartoon image selector:
+	- Preferred: .cartoon-wrapper .cartoon-image img
+	- Attribute fallback order: src -> data-src -> data-lazy-src
+
+- Cartoon author selector:
+	- Preferred: .cartoon-wrapper .author-name
+	- Fallback: .cartoon-wrapper .author, .cartoon-wrapper .byline
+
+- Validation notes:
+	- Entertainment page title validated: मनोरञ्जन - कान्तिपुर
+	- Repeating stable classes on entertainment page: category, category-inner-wrapper, category-description, author-name, category-image
+	- Cartoon page title validated: सम्पादकीय कार्टुन - कान्तिपुर
