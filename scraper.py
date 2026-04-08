@@ -88,7 +88,10 @@ def navigate_to_entertainment(page: Page) -> None:
         page.goto(ENTERTAINMENT_URL, wait_until="domcontentloaded", timeout=120000)
 
     page.wait_for_timeout(2500)
-    page.wait_for_selector("div.category, div.category-inner-wrapper", timeout=30000)
+    page.wait_for_selector(
+        "section.category-news article.article, div.category-inner-wrapper, article.article",
+        timeout=30000,
+    )
 
     # Trigger lazy-loading by gentle scrolling before extraction.
     for _ in range(4):
@@ -114,7 +117,7 @@ def _extract_entertainment_cards_js(page: Page) -> list[dict[str, Any]]:
             };
 
             const getImage = (root) => {
-                const img = root.querySelector('div.category-image img, img');
+                const img = root.querySelector('div.article-image img, div.category-image img, img');
                 if (!img) return null;
                 return abs(
                     img.getAttribute('src') ||
@@ -124,12 +127,12 @@ def _extract_entertainment_cards_js(page: Page) -> list[dict[str, Any]]:
             };
 
             const getAuthor = (root) => {
-                const author = root.querySelector('div.author-name, .author, [class*=author], .byline, [class*=byline]');
+                const author = root.querySelector("div.author-name, .author, [class*=author], .byline, [class*=byline], a[href*='/author/']");
                 return cleanText(author && author.textContent);
             };
 
             const results = [];
-            const rawCards = [...document.querySelectorAll('div.category-inner-wrapper')];
+            const rawCards = [...document.querySelectorAll('section.category-news article.article, article.article, div.category-inner-wrapper')];
 
             // Derive page category from visible nav/header text instead of hardcoding.
             const pageCategory = (() => {
@@ -144,8 +147,12 @@ def _extract_entertainment_cards_js(page: Page) -> list[dict[str, Any]]:
             })();
 
             for (const card of rawCards) {
-                const titleAnchor = card.querySelector('div.category-description a, h1 a, h2 a, h3 a, a');
-                const title = cleanText(titleAnchor && titleAnchor.textContent);
+                const titleAnchor = card.querySelector('div.article-heading a, div.category-description a, h1 a, h2 a, h3 a, a');
+                const headingText = cleanText(
+                    (card.querySelector('div.article-heading') && card.querySelector('div.article-heading').textContent) ||
+                    (card.querySelector('div.category-description') && card.querySelector('div.category-description').textContent)
+                );
+                const title = cleanText((titleAnchor && titleAnchor.textContent) || headingText);
                 if (!title || title.length < 3) continue;
 
                 const url = abs(titleAnchor ? (titleAnchor.getAttribute('href') || titleAnchor.href) : null);
@@ -273,7 +280,7 @@ def extract_cartoon_object(page: Page) -> dict[str, Any]:
     # Fallback to the dedicated cartoon listing route.
     page.goto(CARTOON_URL, wait_until="domcontentloaded", timeout=120000)
     page.wait_for_timeout(2500)
-    page.wait_for_selector(".cartoon-wrapper", timeout=30000)
+    page.wait_for_selector(".cartoon-wrapper, a[href*='thumb.php']", timeout=30000)
 
     cartoon = page.evaluate(
         """
@@ -313,6 +320,40 @@ def extract_cartoon_object(page: Page) -> dict[str, Any]:
                         )
                     ),
                     author: cleanText(authorEl && authorEl.textContent),
+                };
+            }
+
+            const imageAnchors = [...document.querySelectorAll("a[href*='thumb.php'], a[href*='uploads/source/news/kantipur/2022/third-party/']")];
+            for (const anchor of imageAnchors) {
+                const href = abs(anchor.getAttribute('href') || anchor.href);
+                if (!href) continue;
+
+                const row = anchor.closest('article, li, div, section') || anchor.parentElement || anchor;
+                const titleCandidates = [...row.querySelectorAll('h1, h2, h3, h4, .cartoon-description, a')]
+                    .map(el => cleanText(el && el.textContent))
+                    .filter(Boolean)
+                    .filter(t => !genericTitles.has(t));
+
+                let title = titleCandidates.find(t => t && t.length >= 3 && !t.includes('आज प्रकाशित')) || null;
+                if (!title) {
+                    const rowText = cleanText(row && row.textContent);
+                    if (rowText && !genericTitles.has(rowText)) {
+                        title = rowText.split(/\\n+/).map(s => cleanText(s)).filter(Boolean).find(Boolean) || null;
+                    }
+                }
+                if (!title) continue;
+
+                let author = cleanText(
+                    (row.querySelector('.author-name, .author, .byline, [class*=author], [class*=byline]') || {}).textContent
+                );
+                if (!author && title.includes(' - ')) {
+                    author = cleanText(title.split(' - ').slice(-1)[0]);
+                }
+
+                return {
+                    title,
+                    image_url: href,
+                    author,
                 };
             }
 

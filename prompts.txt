@@ -22,49 +22,68 @@ Use this file to track prompts chronologically as you implement the scraper.
 
 # Manual Selector Notes
 
-- Entertainment nav selector:
-	- Preferred: a[href='https://ekantipur.com/entertainment']
-	- Text anchor fallback: a:has-text('मनोरञ्जन')
+## UPDATED SELECTORS 
+
+- Page structure:
+	- Root: body.category
+	- Section: section.category-news
+	- Container: div.container
+	- Cards: article.article (CORRECTED - not div.category-inner-wrapper)
 
 - Article card selector:
-	- Preferred: div.category (validated on entertainment page)
-	- Nested wrapper seen frequently: div.category-inner-wrapper
+	- Preferred: section.category-news article.article (verified live structure)
+	- OUTDATED selector: div.category-inner-wrapper (no longer found in current DOM)
+	- Note: Old selectors still work due to fallback chains in extraction code
 
 - Title selector:
-	- Preferred in each card: div.category-description a
+	- Container: div.article-heading (inside article.article)
+	- Actual element: a or h2/h3 tag inside article-heading
 	- Fallback: h1 a, h2 a, h3 a, a
 
 - Image selector:
-	- Preferred: div.category-image img
+	- Container: div.article-image (inside article.article)
+	- Element: img
 	- Attribute fallback order: src -> data-src -> data-lazy-src
-	- Note: some cards use class lazy and store URL in data-src
+
+- Content selector:
+	- Container: div.content (inside article.article)
+	- Used for description/snippet
 
 - Category selector:
-	- Page-level stable category label seen as मनोरञ्जन (from nav/category heading)
-	- Optional card-level fallback: div.category-description a (same as title text if no dedicated category element exists)
+	- Page-level stable category label: मनोरञ्जन (from nav)
+	- Extraction: derives from page nav text, not card-level attribute
 
 - Author selector:
-	- Preferred: div.author-name
-	- Fallback: .author, [class*=author], .byline, [class*=byline]
+	- Expected location: inside article.article (structure TBD - check for .author-name, .byline, or link with /author/ path)
+	- Fallback chain: .author-name, .author, [class*=author], .byline, [class*=byline], a[href*="/author/"]
 
 - Cartoon section selector:
 	- Current site label discovered: कार्टुन / सम्पादकीय कार्टुन
 	- Robust route fallback: https://ekantipur.com/cartoon
-	- Page container class observed: .cartoon-main-wrapper
-	- Card container class observed: .cartoon-wrapper
+	- Page heading observed on live site: सम्पादकीय कार्टुन
+	- Page container class observed in earlier inspection: .cartoon-main-wrapper
+	- Card container class observed in earlier inspection: .cartoon-wrapper
+	- Verification note: fetched page text confirms the cartoon section and repeated items, but not the DOM class names, so treat those classes as inspection-based until rechecked in DevTools
+	- Note: page can also expose cartoon items as a simple repeated list of image + title links under the cartoon section
 
 - Cartoon title selector:
 	- Preferred: .cartoon-wrapper .cartoon-description a
+	- Verified page text pattern: image link + title text + date + credit line (for example, "गजब छ बा! - अविन")
+	- Fallback: section/cartoon list links when wrapper structure is flatter than expected
 
 - Cartoon image selector:
 	- Preferred: .cartoon-wrapper .cartoon-image img
 	- Attribute fallback order: src -> data-src -> data-lazy-src
+	- Also verify thumb URLs when the image is delivered through an asset CDN redirect
 
 - Cartoon author selector:
 	- Preferred: .cartoon-wrapper .author-name
 	- Fallback: .cartoon-wrapper .author, .cartoon-wrapper .byline
+	- Note: some cartoon items may not surface a visible author node and the byline may be implicit in the title text or credit line
 
 - Validation notes:
 	- Entertainment page title validated: मनोरञ्जन - कान्तिपुर
 	- Repeating stable classes on entertainment page: category, category-inner-wrapper, category-description, author-name, category-image
 	- Cartoon page title validated: सम्पादकीय कार्टुन - कान्तिपुर
+
+
